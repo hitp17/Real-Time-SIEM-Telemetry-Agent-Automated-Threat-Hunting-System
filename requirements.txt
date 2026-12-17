@@ -1,0 +1,7 @@
+pip install fastapi uvicorn python-dotenv pydantic
+
+pip install loguru
+
+pip install sqlalchemy psycopg2-binary alembic
+
+pip install psutil

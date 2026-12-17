@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example.py
+agent_auth.json
+agent/authentication/credentials.json
+agent/event_logs/state/event_checkpoint.json
+agent/queue/pending_events.json
+ai_soc_tree.txt
+NOTES_MODEL.docx
+project_continution.md
+venv/
+logs/
+__pycache__/
+*.py[cod]
+**/New folder/

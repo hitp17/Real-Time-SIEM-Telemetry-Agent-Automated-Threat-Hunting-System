@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-SOC Analyst | Enterprise Telemetry Console</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body class="min-h-screen flex flex-col antialiased">
+
+    <!-- ========================================================= -->
+    <!-- ENTERPRISE SOC TOP BAR                                    -->
+    <!-- ========================================================= -->
+    <header class="glass-panel sticky top-0 z-40 px-6 py-3 border-b border-slate-800/80">
+        <div class="w-full flex items-center justify-between">
+            <div class="flex items-center space-x-3.5">
+                <button onclick="toggleSidebar()" class="text-slate-400 hover:text-white mr-1 lg:hidden">
+                    <i class="fa-solid fa-bars text-base"></i>
+                </button>
+                <div class="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                    <i class="fa-solid fa-shield-halved text-base"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-base font-bold tracking-wider text-white">AI-SOC ANALYST</span>
+                        <span class="text-[10px] font-mono uppercase bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-semibold tracking-wider">v2.5 Enterprise</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Automated Detection, Investigation & SOAR Platform</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-5">
+                <!-- Live Connection Badge -->
+                <div class="flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-700/60 shadow-inner">
+                    <span id="liveDot" class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="connectionStatus" class="text-xs font-mono font-bold text-emerald-400 tracking-wider">LIVE</span>
+                </div>
+
+                <!-- Quick Enroll Action -->
+                <button onclick="openEnrollModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-md shadow-blue-500/20">
+                    <i class="fa-solid fa-plus text-[10px]"></i>
+                    <span>Enroll Node</span>
+                </button>
+
+                <div class="text-right border-l border-slate-800 pl-4 hidden md:block">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Active Agent Node</div>
+                    <div class="text-xs font-mono font-bold text-cyan-400" id="currentAgentId">Beast (Primary)</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- SHELL LAYOUT: SIDEBAR + MAIN CONTENT AREA                 -->
+    <!-- ========================================================= -->
+    <div class="flex-1 flex w-full">
+
+        <!-- ===================================================== -->
+        <!-- WAZUH / SPLUNK COLLAPSIBLE SIDEBAR NAVIGATOR          -->
+        <!-- ===================================================== -->
+        <aside id="sidebarNav" class="w-64 glass-panel border-r border-slate-800/80 flex flex-col justify-between shrink-0 transition-all duration-300">
+            <div class="p-4 space-y-6">
+                <!-- Navigation Menu Group -->
+                <div>
+                    <div class="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">
+                        Security Operations
+                    </div>
+                    <nav class="space-y-1">
+                        <!-- 1. Overview Dashboard -->
+                        <button type="button" onclick="window.switchView('overview-view')" id="nav-overview-view" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs text-slate-300 font-medium text-left cursor-pointer select-none">
+                            <i class="fa-solid fa-chart-pie w-4 text-center text-sm pointer-events-none"></i>
+                            <span class="pointer-events-none">Overview Dashboard</span>
+                        </button>
+
+                        <!-- 2. Telemetry & Log Explorer -->
+                        <button type="button" onclick="window.switchView('explorer-view')" id="nav-explorer-view" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs text-slate-300 font-medium text-left cursor-pointer select-none">
+                            <i class="fa-solid fa-magnifying-glass w-4 text-center text-sm pointer-events-none"></i>
+                            <span class="pointer-events-none">Telemetry Explorer</span>
+                        </button>
+
+                        <!-- 3. Node & Agent Fleet -->
+                        <button type="button" onclick="window.switchView('agents-view')" id="nav-agents-view" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs text-slate-300 font-medium text-left cursor-pointer select-none">
+                            <i class="fa-solid fa-network-wired w-4 text-center text-sm pointer-events-none"></i>
+                            <span class="pointer-events-none">Agent Fleet Manager</span>
+                        </button>
+
+                        <!-- 4. Alerts & Threat Incidents -->
+                        <button type="button" onclick="window.switchView('alerts-view')" id="nav-alerts-view" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs text-slate-300 font-medium text-left cursor-pointer select-none">
+                            <i class="fa-solid fa-shield-virus w-4 text-center text-sm pointer-events-none"></i>
+                            <span class="pointer-events-none">Incident Review</span>
+                        </button>
+
+                        <!-- NEW: Alert History -->
+                        <button type="button" onclick="window.switchView('alert-history-view')" id="nav-alert-history-view" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs text-slate-300 font-medium text-left cursor-pointer select-none">
+                            <i class="fa-solid fa-clock-rotate-left w-4 text-center text-sm pointer-events-none"></i>
+                            <span class="pointer-events-none">Alert History</span>
+                        </button>
+
+                        <!-- 5. AI SOC Copilot -->
+                        <button type="button" onclick="window.switchView('ai-copilot-view')" id="nav-ai-copilot-view" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs text-slate-300 font-medium text-left cursor-pointer select-none">
+                            <i class="fa-solid fa-wand-magic-sparkles w-4 text-center text-sm pointer-events-none"></i>
+                            <span class="pointer-events-none">AI SOC Assistant</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Threat Matrix Status -->
+                <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-bold uppercase text-slate-400 font-mono">MITRE Matrix</span>
+                        <span id="sidebarMitreCount" class="text-[10px] font-mono font-bold text-cyan-400">0/14 Active</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div id="sidebarMitreBar" class="bg-blue-500 h-full w-0 transition-all duration-500"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-800/80 text-[11px] text-slate-500 font-mono">
+                <div>AI-SOC Node v2.5</div>
+                <div class="text-[10px] text-slate-600">Enterprise SIEM Engine</div>
+            </div>
+        </aside>
+
+        <!-- ===================================================== -->
+        <!-- MAIN WORKSPACE VIEWS CONTAINER                        -->
+        <!-- ===================================================== -->
+        <main class="flex-1 p-6 overflow-y-auto max-w-[1700px] mx-auto w-full space-y-6">
+
+            <!-- ================================================= -->
+            <!-- VIEW 1: OVERVIEW DASHBOARD                        -->
+            <!-- ================================================= -->
+            <section id="overview-view" class="tab-content space-y-6">
+                <!-- Executive Metrics -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div id="panel-host-threat" role="button" tabindex="0" aria-label="Open incident review for host threat level" onclick="window.navigateToPanel('alerts-view')" class="glass-panel rounded-xl p-5 border-l-4 border-l-red-500 cursor-pointer hover:border-slate-600 transition focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                        <div class="flex justify-between items-start">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Host Threat Level</div>
+                            <i class="fa-solid fa-radiation text-red-400/50 text-base"></i>
+                        </div>
+                        <div id="hostThreat" class="text-3xl font-extrabold text-red-500 mt-2 tracking-tight">—</div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">14-Stage Status</div>
+                    </div>
+
+                    <div id="panel-total-logs" role="button" tabindex="0" aria-label="Open telemetry explorer for processed logs" onclick="window.navigateToPanel('explorer-view')" class="glass-panel rounded-xl p-5 border-l-4 border-l-blue-500 cursor-pointer hover:border-slate-600 transition focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                        <div class="flex justify-between items-start">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Logs Processed</div>
+                            <i class="fa-solid fa-layer-group text-blue-400/50 text-base"></i>
+                        </div>
+                        <div id="totalLogs" class="text-3xl font-extrabold text-white mt-2 tracking-tight">0</div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">Telemetry Ingest Pipeline</div>
+                    </div>
+
+                    <div id="panel-suspicious-events" role="button" tabindex="0" aria-label="Open suspicious events in telemetry explorer" onclick="window.navigateToPanel('explorer-view', { suspicious: true })" class="glass-panel rounded-xl p-5 border-l-4 border-l-amber-500 cursor-pointer hover:border-slate-600 transition focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                        <div class="flex justify-between items-start">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Suspicious Events</div>
+                            <i class="fa-solid fa-triangle-exclamation text-amber-400/50 text-base"></i>
+                        </div>
+                        <div id="suspiciousEvents" class="text-3xl font-extrabold text-amber-400 mt-2 tracking-tight">0</div>
+                        <div class="text-[11px] text-amber-400/80 mt-1 font-semibold flex items-center gap-1">
+                            <span>Click to Isolate Anomaly</span>
+                        </div>
+                    </div>
+
+                    <div id="panel-open-incidents" role="button" tabindex="0" aria-label="Open incident review" onclick="window.navigateToPanel('alerts-view')" class="glass-panel rounded-xl p-5 border-l-4 border-l-rose-500 cursor-pointer hover:border-slate-600 transition focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                        <div class="flex justify-between items-start">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Open Incidents</div>
+                            <i class="fa-solid fa-bell text-rose-400/50 text-base"></i>
+                        </div>
+                        <div id="totalAlerts" class="text-3xl font-extrabold text-rose-400 mt-2 tracking-tight">0</div>
+                        <div class="text-[11px] text-rose-400/80 mt-1 font-semibold flex items-center gap-1">
+                            <span>Click to Review Incidents</span>
+                            <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                        </div>
+                    </div>
+
+                    <div id="panel-host-risk" role="button" tabindex="0" aria-label="Open incident review for host risk index" onclick="window.navigateToPanel('alerts-view')" class="glass-panel rounded-xl p-5 border-l-4 border-l-indigo-500 cursor-pointer hover:border-slate-600 transition focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                        <div class="flex justify-between items-start">
+                            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Host Risk Index</div>
+                            <i class="fa-solid fa-shield-virus text-indigo-400/50 text-base"></i>
+                        </div>
+                        <div class="flex items-baseline gap-1 mt-2">
+                            <div id="riskScore" class="text-3xl font-extrabold text-indigo-400 tracking-tight">0</div>
+                            <span class="text-slate-400 font-mono text-xs">/100</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-1 font-medium">Attack Graph Calculation</div>
+                    </div>
+                </div>
+
+                <!-- 14-Stage MITRE Progression Matrix -->
+                <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5 backdrop-blur">
+                    <div class="flex items-center justify-between pb-4">
+                        <div>
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-white">MITRE ATT&CK Adversary Progression Chain</h3>
+                            <p class="text-xs text-slate-400">Correlated 14-stage lifecycle tracking from Reconnaissance to Final Impact</p>
+                        </div>
+                        <span id="progressionStatusBanner" class="rounded px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-400 border border-slate-700">
+                            SECURE / DORMANT
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7 xl:grid-cols-7">
+                        <div id="stage-reconnaissance" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1595" data-mitre-technique="T1595" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">1. RECON</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1595</p>
+                        </div>
+                        <div id="stage-resource-development" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1588" data-mitre-technique="T1588" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">2. RESOURCE DEV</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1588</p>
+                        </div>
+                        <div id="stage-initial-access" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1078" data-mitre-technique="T1078" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">3. INITIAL ACCESS</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1078</p>
+                        </div>
+                        <div id="stage-execution" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1059" data-mitre-technique="T1059" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">4. EXECUTION</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1059</p>
+                        </div>
+                        <div id="stage-persistence" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1543" data-mitre-technique="T1543" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">5. PERSISTENCE</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1543</p>
+                        </div>
+                        <div id="stage-privilege-escalation" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1098" data-mitre-technique="T1098" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">6. PRIV ESCALATION</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1098</p>
+                        </div>
+                        <div id="stage-defense-evasion" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1070" data-mitre-technique="T1070" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">7. DEFENSE EVASION</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1070</p>
+                        </div>
+                        <div id="stage-credential-access" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1110" data-mitre-technique="T1110" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">8. CRED ACCESS</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1110</p>
+                        </div>
+                        <div id="stage-discovery" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1087" data-mitre-technique="T1087" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">9. DISCOVERY</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1087</p>
+                        </div>
+                        <div id="stage-lateral-movement" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1021" data-mitre-technique="T1021" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">10. LATERAL MOVE</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1021</p>
+                        </div>
+                        <div id="stage-collection" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1560" data-mitre-technique="T1560" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">11. COLLECTION</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1560</p>
+                        </div>
+                        <div id="stage-command-and-control" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1071" data-mitre-technique="T1071" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">12. C2 BEACONING</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1071</p>
+                        </div>
+                        <div id="stage-exfiltration" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1567" data-mitre-technique="T1567" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">13. EXFILTRATION</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1567</p>
+                        </div>
+                        <div id="stage-impact" role="button" tabindex="0" aria-label="Open telemetry for MITRE technique T1490" data-mitre-technique="T1490" class="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 transition-all cursor-pointer hover:border-cyan-500/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/60">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-bold text-slate-400 truncate">14. IMPACT</span>
+                                <span class="stage-dot h-2 w-2 rounded-full bg-slate-600"></span>
+                            </div>
+                            <p class="stage-status mt-1.5 text-xs font-semibold text-slate-400">Dormant</p>
+                            <p class="stage-tech text-[10px] text-slate-500 font-mono">T1490</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Stream Feed -->
+                <div class="glass-panel rounded-xl overflow-hidden">
+                    <div class="px-6 py-3.5 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/40">
+                        <div class="flex items-center gap-3">
+                            <span class="h-2 w-2 rounded-full bg-blue-500 animate-ping"></span>
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-white">Live Ingest Stream</h2>
+                        </div>
+                        <div class="text-[11px] text-slate-400 font-mono">Endpoint: /api/v1/ws/telemetry</div>
+                    </div>
+                    <div class="overflow-x-auto scrollbar max-h-[300px]">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-900/90 text-slate-400 text-[10px] font-bold uppercase tracking-wider sticky top-0 z-10 border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-2.5">Time</th>
+                                    <th class="px-5 py-2.5">Event ID</th>
+                                    <th class="px-5 py-2.5">Type</th>
+                                    <th class="px-5 py-2.5">Host</th>
+                                    <th class="px-5 py-2.5">Severity</th>
+                                    <th class="px-5 py-2.5">MITRE Technique</th>
+                                    <th class="px-5 py-2.5">Reason / Message</th>
+                                </tr>
+                            </thead>
+                            <tbody id="eventsTableBody" class="divide-y divide-slate-800/60 text-xs">
+                                <tr>
+                                    <td colspan="7" class="text-center px-6 py-8 text-slate-400 font-medium">
+                                        Monitoring live telemetry stream...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================= -->
+            <!-- VIEW 2: TELEMETRY & LOG EXPLORER                  -->
+            <!-- ================================================= -->
+            <section id="explorer-view" class="tab-content hidden space-y-6">
+                <div class="glass-panel rounded-xl overflow-hidden shadow-2xl">
+                    <div class="px-6 py-4 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/40">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-magnifying-glass text-blue-400 text-sm"></i>
+                            <div>
+                                <h2 class="text-base font-bold text-white tracking-wide">Telemetry & Audit Log Explorer</h2>
+                                <p class="text-xs text-slate-400">Search, categorize and execute forensic telemetry correlations</p>
+                            </div>
+                        </div>
+                        <span id="logResultCount" class="text-xs font-mono font-bold bg-slate-800/80 text-cyan-400 border border-slate-700/60 px-3 py-1 rounded-md">
+                            0 events returned
+                        </span>
+                    </div>
+
+                    <!-- Search Filters -->
+                    <div class="p-6 border-b border-slate-800/80 bg-slate-950/30 space-y-4">
+                        <div class="relative">
+                            <i class="fa-solid fa-terminal absolute left-4 top-3.5 text-slate-400 text-xs"></i>
+                            <input id="logSearch" type="text" placeholder="Search usernames, source IPs, target processes, command lines, hashes..." class="w-full soc-input rounded-lg pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-400 font-mono">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Host Node</label>
+                                <select id="filterHost" class="soc-input w-full rounded-lg px-3 py-2 text-xs text-white bg-slate-900 border border-slate-700">
+                                    <option value="">All Connected Hosts</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-[10px] uppercase font-bold text-slate-400">SOC Category</label>
+                                <select id="filterCategory" class="soc-input w-full rounded-lg px-3 py-2 text-xs text-white bg-slate-900 border border-slate-700">
+                                    <option value="">All Categories</option>
+                                    <option value="authentication">Authentication & Identity (4624, 4625)</option>
+                                    <option value="execution">Execution (4688, Sysmon 1)</option>
+                                    <option value="powershell">PowerShell (4104, 4103)</option>
+                                    <option value="account_management">Account Management (4720, 4738)</option>
+                                    <option value="persistence">Persistence (7045, RunKeys)</option>
+                                    <option value="defense_evasion">Defense Evasion (1102)</option>
+                                    <option value="network">Network (Sysmon 3, 5156)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Severity</label>
+                                <select id="filterSeverity" class="w-full soc-input rounded-lg px-3 py-2 text-xs">
+                                    <option value="">All Severities</option>
+                                    <option value="critical">Critical</option>
+                                    <option value="high">High</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="low">Low</option>
+                                    <option value="info">Info</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Event ID</label>
+                                <input id="filterEventId" type="number" placeholder="4624, 4625, 1" class="w-full soc-input rounded-lg px-3 py-2 text-xs font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Event Type</label>
+                                <select id="filterEventType" class="w-full soc-input rounded-lg px-3 py-2 text-xs">
+                                    <option value="">All Event Types</option>
+                                    <option value="successful_logon">successful_logon (4624)</option>
+                                    <option value="failed_logon">failed_logon (4625)</option>
+                                    <option value="process_creation">process_creation (4688)</option>
+                                    <option value="service_installed">service_installed (7045)</option>
+                                    <option value="event_log_cleared">event_log_cleared (1102)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">MITRE Technique</label>
+                                <input id="filterMitre" type="text" placeholder="T1110, T1059" class="w-full soc-input rounded-lg px-3 py-2 text-xs font-mono">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-end justify-between gap-3 pt-2">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Status</label>
+                                    <select id="filterSuspicious" class="soc-input rounded-lg px-3 py-1.5 text-xs w-36">
+                                        <option value="">All Activity</option>
+                                        <option value="true">Suspicious Only</option>
+                                        <option value="false">Normal Only</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Time Window</label>
+                                    <select id="filterTimeRange" class="soc-input rounded-lg px-3 py-1.5 text-xs w-36">
+                                        <option value="">All Time</option>
+                                        <option value="15m">Last 15 Minutes</option>
+                                        <option value="1h">Last 1 Hour</option>
+                                        <option value="24h">Last 24 Hours</option>
+                                        <option value="7d">Last 7 Days</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button id="searchLogsButton" type="button" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-semibold text-xs transition shadow-md shadow-blue-600/20 flex items-center gap-2">
+                                    <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+                                    <span>Query Logs</span>
+                                </button>
+                                <button onclick="clearLogFilters()" type="button" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-semibold text-xs transition border border-slate-700">
+                                    Clear Filters
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Log Table -->
+                    <div class="overflow-x-auto scrollbar max-h-[580px]">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-900/90 text-slate-400 text-[11px] font-bold uppercase tracking-wider sticky top-0 z-10 border-b border-slate-800">
+                                <tr>
+                                    <th class="px-5 py-3">Timestamp</th>
+                                    <th class="px-5 py-3">Event ID / Type</th>
+                                    <th class="px-5 py-3">Category</th>
+                                    <th class="px-5 py-3">Host Node</th>
+                                    <th class="px-5 py-3">Severity</th>
+                                    <th class="px-5 py-3">MITRE ATT&CK</th>
+                                    <th class="px-5 py-3">Verdict / Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logExplorerBody" class="divide-y divide-slate-800/60 text-xs">
+                                <tr>
+                                    <td colspan="7" class="py-12 text-center text-xs text-slate-500 font-mono">
+                                        <i class="fa-solid fa-filter mr-2 text-slate-600"></i>
+                                        Configure search parameters and click "Query Logs" to display telemetry.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="px-6 py-3.5 border-t border-slate-800/80 bg-slate-900/30 flex items-center justify-between">
+                        <button id="previousLogsButton" onclick="previousLogPage()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold disabled:opacity-40 transition border border-slate-700">
+                            <i class="fa-solid fa-angle-left mr-1"></i> Previous
+                        </button>
+                        <span id="logPageInfo" class="text-xs font-mono font-medium text-slate-400">Page 1 of 1</span>
+                        <button id="nextLogsButton" onclick="nextLogPage()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold disabled:opacity-40 transition border border-slate-700">
+                            Next <i class="fa-solid fa-angle-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================= -->
+            <!-- VIEW 3: AGENTS & NODE MANAGER                     -->
+            <!-- ================================================= -->
+            <section id="agents-view" class="tab-content hidden space-y-6">
+                <div class="rounded-2xl border border-slate-800 bg-slate-900/60 backdrop-blur-md p-5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 rounded-xl bg-blue-600/10 border border-blue-500/30 text-blue-400">
+                                <i class="fa-solid fa-network-wired text-base"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Node Connection & Authorization Manager</h3>
+                                <p class="text-[11px] text-slate-400">Monitor all agent nodes, independent connection states, and stream controls</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div class="px-3 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <span>Accepted:</span>
+                                <span id="badgeAcceptedCount" class="text-white">0</span>
+                            </div>
+                            <div class="px-3 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                                <span>Pending:</span>
+                                <span id="badgePendingCount" class="text-white">0</span>
+                            </div>
+                            <div class="px-3 py-1 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 text-xs font-mono font-bold flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                                <span>Rejected:</span>
+                                <span id="badgeRejectedCount" class="text-white">0</span>
+                            </div>
+                            <button onclick="openEnrollModal()" class="ml-2 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-plus text-[10px]"></i>
+                                <span>Generate Key</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Permanent Node Table -->
+                    <div class="overflow-x-auto mt-4">
+                        <table class="w-full text-left text-xs font-mono">
+                            <thead class="text-slate-400 border-b border-slate-800 text-[11px] uppercase tracking-wider">
+                                <tr>
+                                    <th class="py-2.5 px-3">Agent ID</th>
+                                    <th class="py-2.5 px-3">Hostname</th>
+                                    <th class="py-2.5 px-3">IP Address</th>
+                                    <th class="py-2.5 px-3">Token Validity (1 Day)</th>
+                                    <th class="py-2.5 px-3">Connection</th>
+                                    <th class="py-2.5 px-3">Log Collection</th>
+                                    <th class="py-2.5 px-3">Stream Control</th>
+                                    <th class="py-2.5 px-3">Approval</th>
+                                    <th class="py-2.5 px-3 text-right">Admin Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="nodeManagerTableBody" class="divide-y divide-slate-800/50"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================= -->
+            <!-- VIEW 4: INCIDENT REVIEW & ALERTS                  -->
+            <!-- ================================================= -->
+            <section id="alerts-view" class="tab-content hidden space-y-6">
+                <div class="glass-panel rounded-xl p-5 border border-rose-500/40 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2 rounded-lg bg-rose-600/10 border border-rose-500/30 text-rose-400">
+                                <i class="fa-solid fa-shield-virus text-base"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-sm font-bold text-white uppercase tracking-wider">Active Incident Review & Threat Hunting</h2>
+                                <p class="text-xs text-slate-400">Direct containment, triage actions, and AI root cause attribution</p>
+                            </div>
+                        </div>
+                        <button onclick="triggerAIInvestigation()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-brain"></i> Trigger Deep AI Root Cause
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto scrollbar max-h-[500px]">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-900/90 text-slate-400 text-[10px] font-bold uppercase tracking-wider border-b border-slate-800">
+                                <tr>
+                                    <th class="px-4 py-3">Timestamp</th>
+                                    <th class="px-4 py-3">Host Node</th>
+                                    <th class="px-4 py-3">Severity</th>
+                                    <th class="px-4 py-3">Detection Category</th>
+                                    <th class="px-4 py-3">MITRE Attribution</th>
+                                    <th class="px-4 py-3">Threat Reason</th>
+                                    <th class="px-4 py-3 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alertsTableBody" class="divide-y divide-slate-800/60 font-mono">
+                                <tr>
+                                    <td colspan="7" class="py-8 text-center text-slate-500">
+                                        No unhandled critical alerts active. System is operating normally.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================= -->
+            <!-- VIEW: ALERT HISTORY AUDIT LEDGER                  -->
+            <!-- ================================================= -->
+            <section id="alert-history-view" class="tab-content hidden space-y-6">
+                <div class="glass-panel rounded-2xl p-5 border border-slate-800 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <div class="p-2.5 rounded-xl bg-rose-600/10 border border-rose-500/30 text-rose-400">
+                                <i class="fa-solid fa-triangle-exclamation text-base"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-sm font-bold text-white uppercase tracking-wider">Security Alert History & Triage Ledger</h2>
+                                <p class="text-[11px] text-slate-400">Audit trail of critical detections, MITRE mappings, and resolution status</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div class="px-3 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                                <span>Pending:</span>
+                                <span id="badgeAlertPendingCount" class="text-white">0</span>
+                            </div>
+                            <div class="px-3 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                <span>Completed:</span>
+                                <span id="badgeAlertCompletedCount" class="text-white">0</span>
+                            </div>
+                            <button onclick="fetchAndRenderAlertHistory()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition border border-slate-700">
+                                <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
+                                <span>Refresh</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Alert History Table -->
+                    <div class="overflow-x-auto scrollbar max-h-[600px]">
+                        <table class="w-full text-left text-xs font-mono">
+                            <thead class="text-slate-400 border-b border-slate-800 text-[11px] uppercase tracking-wider bg-slate-900/90 sticky top-0 z-10">
+                                <tr>
+                                    <th class="py-3 px-3">Timestamp</th>
+                                    <th class="py-3 px-3">System Name</th>
+                                    <th class="py-3 px-3">Agent ID</th>
+                                    <th class="py-3 px-3">Event ID / Channel</th>
+                                    <th class="py-3 px-3">Severity</th>
+                                    <th class="py-3 px-3">MITRE Tactic</th>
+                                    <th class="py-3 px-3">MITRE Technique</th>
+                                    <th class="py-3 px-3">Diagnostic / Reason</th>
+                                    <th class="py-3 px-3">Status</th>
+                                    <th class="py-3 px-3 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alertHistoryTableBody" class="divide-y divide-slate-800/50">
+                                <tr>
+                                    <td colspan="10" class="py-8 text-center text-slate-500">
+                                        Loading alert history ledger...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================================================= -->
+            <!-- VIEW 5: AI SOC ASSISTANT COPILOT                  -->
+            <!-- ================================================= -->
+            <section id="ai-copilot-view" class="tab-content hidden space-y-6">
+                <div class="glass-panel rounded-xl p-5 border border-indigo-500/30 space-y-4">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
+                        <div class="h-9 w-9 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                            <i class="fa-solid fa-wand-magic-sparkles text-base"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-white tracking-wide uppercase">AI SOC Analyst Assistant</h2>
+                            <p class="text-xs text-slate-400">Natural-language telemetry queries, incident triage & root-cause explanations</p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input id="aiQueryInput" type="text" placeholder="Ask AI: 'Show suspicious activity today', 'Find possible brute-force attacks', 'What happened on Beast?'..." class="w-full soc-input rounded-lg px-4 py-2.5 text-xs text-white placeholder-slate-500 font-mono">
+                        <button onclick="askAIAnalyst()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-paper-plane"></i> Ask
+                        </button>
+                        <button onclick="clearAIAssistant()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition border border-slate-700">
+                            <i class="fa-solid fa-eraser"></i> Clear
+                        </button>
+                    </div>
+
+                    <div id="aiResponseBox" class="hidden mt-3 p-4 bg-slate-900/95 rounded-lg border border-slate-800 text-xs font-mono text-slate-300">
+                        <div class="text-indigo-400 font-bold mb-2 flex items-center gap-2" id="aiResponseAnswer"></div>
+                        <div id="aiResponseList" class="space-y-1.5 text-slate-400 text-[11px] mt-3"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- MODALS: ENROLLMENT, LOG DETAILS, AI INVESTIGATION & ALERTS     -->
+    <!-- ============================================================== -->
+    <!-- REAL-TIME SECURITY INCIDENT ALERT POPUP MODAL -->
+    <div id="socAlertModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md hidden transition-opacity duration-300">
+        <div class="relative w-full max-w-2xl mx-4 bg-slate-900 border-2 border-rose-600 rounded-2xl shadow-2xl shadow-rose-950/60 overflow-hidden transform transition-all duration-300 scale-95" id="socAlertModalCard">
+            <div class="bg-gradient-to-r from-rose-950 via-rose-900 to-slate-900 px-6 py-4 border-b border-rose-700/60 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="flex h-3 w-3 relative">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
+                    </span>
+                    <div class="flex items-center gap-2 text-rose-300 font-bold uppercase tracking-wider text-sm font-mono">
+                        <i class="fa-solid fa-triangle-exclamation text-rose-500 text-base"></i>
+                        <span>CRITICAL SECURITY ALERT DETECTED</span>
+                    </div>
+                </div>
+                <span id="alertSeverityBadge" class="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-rose-600 text-white uppercase tracking-wider">
+                    CRITICAL
+                </span>
+            </div>
+
+            <div class="p-6 space-y-4 font-mono text-xs">
+                <div class="p-3.5 bg-rose-950/40 border border-rose-800/60 rounded-xl text-rose-200">
+                    <div class="text-[10px] uppercase font-bold text-rose-400 mb-1">AI SOC Analyst Diagnostic:</div>
+                    <div id="alertAnalysisReason" class="text-xs leading-relaxed text-slate-100 font-sans">
+                        Multiple consecutive failed authentications detected from single endpoint.
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <span class="text-slate-400 text-[10px] block">TARGET HOST</span>
+                        <span id="alertHost" class="text-white font-bold text-xs">DESKTOP-3AFQ15L</span>
+                    </div>
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <span class="text-slate-400 text-[10px] block">AGENT ID</span>
+                        <span id="alertAgentId" class="text-cyan-400 font-bold text-xs">AGT-XXXXXX</span>
+                    </div>
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <span class="text-slate-400 text-[10px] block">EVENT ID / CHANNEL</span>
+                        <span id="alertEventId" class="text-amber-300 font-bold text-xs">4625 (Security)</span>
+                    </div>
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <span class="text-slate-400 text-[10px] block">MITRE TACTIC</span>
+                        <span id="alertMitreTactic" class="text-purple-300 font-bold text-xs">Credential Access</span>
+                    </div>
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <span class="text-slate-400 text-[10px] block">MITRE TECHNIQUE</span>
+                        <span id="alertMitreTechnique" class="text-purple-300 font-bold text-xs">T1110 (Brute Force)</span>
+                    </div>
+                    <div class="bg-slate-800/60 p-2.5 rounded-lg border border-slate-700/60">
+                        <span class="text-slate-400 text-[10px] block">TIMESTAMP</span>
+                        <span id="alertTimestamp" class="text-slate-300 text-[11px]">2026-10-28 11:20:12</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950/70 p-3 rounded-lg border border-slate-800">
+                    <span class="text-slate-400 text-[10px] block mb-1">RAW TELEMETRY EVIDENCE:</span>
+                    <pre id="alertRawMessage" class="text-slate-300 whitespace-pre-wrap break-all text-[11px] max-h-24 overflow-y-auto"></pre>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between">
+                <span class="text-[11px] text-slate-500 font-mono">SOC Action Required</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyAlertDetails()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition">
+                        <i class="fa-solid fa-copy mr-1"></i> Copy
+                    </button>
+                    <button onclick="dismissAlertModal()" class="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs font-mono transition">
+                        Acknowledge & Dismiss
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ENROLL NODE MODAL -->
+    <div id="enrollModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-5">
+        <div class="glass-panel rounded-2xl w-full max-w-lg p-6 border border-slate-700">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider">Enroll New System Node</h3>
+                <button onclick="closeEnrollModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">Target Hostname</label>
+                    <input id="enrollHostname" type="text" placeholder="DESKTOP-3AFQ15L" class="w-full soc-input rounded-lg px-3 py-2 text-xs">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">Operating System</label>
+                    <select id="enrollOs" class="w-full soc-input rounded-lg px-3 py-2 text-xs">
+                        <option value="Windows">Windows (Event Logs & Sysmon)</option>
+                        <option value="Linux">Linux (Auditd & Syslog)</option>
+                    </select>
+                </div>
+                <button onclick="submitEnrollToken()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition">
+                    Generate Enrollment Key
+                </button>
+                <div id="enrollResult" class="hidden p-3.5 bg-slate-900 border border-slate-800 rounded-lg space-y-2">
+                    <div class="text-[11px] text-slate-400 font-bold uppercase">Enrollment Key Generated:</div>
+                    <div id="tokenDisplay" class="text-sm font-mono font-extrabold text-cyan-400 bg-slate-950 p-2 rounded border border-slate-800 select-all"></div>
+                    <p class="text-[11px] text-slate-400">Run the agent on target laptop with this token to connect.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI ROOT CAUSE INVESTIGATION MODAL -->
+    <div id="aiModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-5">
+        <div class="glass-panel rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto scrollbar border border-slate-700">
+            <div class="sticky top-0 bg-slate-950/95 border-b border-slate-800 px-6 py-4 z-10 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="h-8 w-8 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                        <i class="fa-solid fa-robot"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white">AI Incident Root Cause Investigation</h2>
+                        <p class="text-xs text-slate-400">Automated threat correlation & MITRE ATT&CK mapping</p>
+                    </div>
+                </div>
+                <button onclick="closeAIModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-6">
+                <div id="aiLoading" class="text-center py-12">
+                    <i class="fa-solid fa-brain fa-fade text-4xl text-blue-400 mb-4"></i>
+                    <div class="text-sm font-semibold text-slate-300">Investigating host graph and corroborating indicators across all 14 stages...</div>
+                </div>
+                <div id="aiReport" class="hidden space-y-5">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-4">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Alert ID</div>
+                            <div id="reportAlertId" class="text-lg font-mono font-bold text-white mt-1">—</div>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-4">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Target Host</div>
+                            <div id="reportHost" class="text-lg font-mono font-bold text-white mt-1">—</div>
+                        </div>
+                        <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-4">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">AI Confidence</div>
+                            <div id="reportConfidence" class="text-lg font-mono font-bold text-red-400 mt-1">—</div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-red-400 mb-2">Threat Assessment</h3>
+                        <p id="threatAssessment" class="text-xs leading-relaxed text-slate-300">—</p>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-yellow-400 mb-2">Root Cause Hypothesis</h3>
+                        <p id="rootCause" class="text-xs leading-relaxed text-slate-300">—</p>
+                    </div>
+                    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-purple-400 mb-3">MITRE Attribution</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <div class="text-[10px] text-slate-400 uppercase">Tactic</div>
+                                <div id="mitreTactic" class="text-xs text-white font-medium mt-0.5">—</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-slate-400 uppercase">Technique ID</div>
+                                <div id="mitreTechniqueId" class="text-xs text-purple-400 font-mono font-bold mt-0.5">—</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-slate-400 uppercase">Technique Name</div>
+                                <div id="mitreTechniqueName" class="text-xs text-white font-medium mt-0.5">—</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-3 pt-4 border-t border-slate-800">
+                        <button onclick="closeAIModal()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold transition border border-slate-700">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOG DETAILS FORENSIC MODAL -->
+    <div id="logDetailsModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-5">
+        <div class="glass-panel rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto scrollbar border border-slate-700">
+            <div class="sticky top-0 bg-slate-950/95 border-b border-slate-800 px-6 py-4 z-10 flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-white">Forensic Telemetry Record</h2>
+                    <p class="text-xs text-slate-400">Complete raw event breakdown and extracted context attributes</p>
+                </div>
+                <button onclick="closeLogDetails()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-6">
+                <div id="logDetailsContent" class="text-xs text-slate-400">Loading forensic attributes...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="dashboard.js"></script>
+</body>
+</html>
